@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace Reloaded.Messaging.Messages;
 
@@ -40,14 +39,20 @@ public struct HeaderReader
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void ReadHeader(Span<byte> data, out sbyte messageType, out int sizeAfterDecompression, out int headerSize)
     {
-        messageType = (sbyte)MemoryMarshal.GetReference(data);
+        if (data.Length < StandardHeaderSize)
+            throw new ArgumentException("The message header is incomplete.", nameof(data));
+
+        messageType = (sbyte)data[0];
 
         if ((messageType & CompressionFlag) == CompressionFlag)
         {
-            sizeAfterDecompression = Unsafe.ReadUnaligned<int>(ref Unsafe.Add(ref MemoryMarshal.GetReference(data), 1));
+            if (data.Length < CompressedHeaderSize)
+                throw new ArgumentException("The compressed message header is incomplete.", nameof(data));
+
+            sizeAfterDecompression = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(1, HeaderDecompressedDataSize));
+            if (sizeAfterDecompression < 0)
+                throw new ArgumentException("The decompressed message size cannot be negative.", nameof(data));
             messageType = (sbyte)(messageType ^ CompressionFlag);
-            if (!BitConverter.IsLittleEndian) // Evaluated at JIT time.
-                sizeAfterDecompression = BinaryPrimitives.ReverseEndianness(sizeAfterDecompression);
 
             headerSize = CompressedHeaderSize;
             return;

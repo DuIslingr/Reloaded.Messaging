@@ -16,13 +16,13 @@ namespace Reloaded.Messaging;
 /// <typeparam name="TExtraData">Type of parameter.</typeparam>
 public struct MessageDispatcher<TExtraData> : IMessageDispatcher<TExtraData>
 {
-    // Note: We allocate 255 handlers to remove a branch in `GetHandlerForType` in cases where bad actor may pass invalid value.
-    // bit wasteful memory wise but it is what it is.
+    // Cover every value accepted by the byte-indexed public lookup API.
+    // The wire format separately reserves the high bit for compression.
 
     private IMessageHandlerBase<TExtraData>?[] _handlers;
 
     /// <summary/>
-    public MessageDispatcher() => _handlers = new IMessageHandlerBase<TExtraData>[byte.MaxValue];
+    public MessageDispatcher() => _handlers = new IMessageHandlerBase<TExtraData>[byte.MaxValue + 1];
 
     /// <summary>
     /// Gets a handler that handles a specific message type.
