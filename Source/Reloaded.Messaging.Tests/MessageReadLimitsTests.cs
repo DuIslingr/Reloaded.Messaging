@@ -47,6 +47,16 @@ public class MessageReadLimitsTests
             MessageReader<Vector3ReloadedMemoryDummyCompression, UnmanagedReloadedMemorySerializer<Vector3ReloadedMemoryDummyCompression>, NullCompressor>.DefaultMaxDecompressedSize + 1));
     }
 
+    [Fact]
+    public void RawSerializerRejectsShortInputAndRetainsPrefixReads()
+    {
+        var serializer = new UnmanagedReloadedMemorySerializer<int>();
+        Assert.Throws<ArgumentException>(() => serializer.Deserialize(new byte[sizeof(int) - 1]));
+        var bytes = new byte[sizeof(int) + 1];
+        BitConverter.GetBytes(42).CopyTo(bytes, 0);
+        Assert.Equal(42, serializer.Deserialize(bytes));
+    }
+
     [Theory]
     [InlineData(3, 4)]
     [InlineData(4, 3)]

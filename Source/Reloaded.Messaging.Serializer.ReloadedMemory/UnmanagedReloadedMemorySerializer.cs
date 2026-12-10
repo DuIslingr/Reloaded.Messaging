@@ -20,6 +20,8 @@ public unsafe struct UnmanagedReloadedMemorySerializer<TStruct> : ISerializer<TS
 #endif
     public TStruct Deserialize(Span<byte> serialized)
     {
+        if (serialized.Length < sizeof(TStruct))
+            throw new ArgumentException("The serialized payload is too short for the requested structure.", nameof(serialized));
         Struct.FromArray(serialized, out TStruct value);
         return value;
     }
