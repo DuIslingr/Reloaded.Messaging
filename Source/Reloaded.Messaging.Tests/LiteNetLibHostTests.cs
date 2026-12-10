@@ -47,11 +47,23 @@ public class TestingHosts : IDisposable
         // Send sample message.
         var sample = new Vector3(0.0f, 1.0f, 2.0f);
         using var serialized = sample.Serialize(ref sample);
+        var connectDeadline = DateTime.UtcNow.AddSeconds(5);
+        while (Client.Manager.ConnectedPeersCount == 0 || Server.Manager.ConnectedPeersCount == 0)
+        {
+            if (DateTime.UtcNow >= connectDeadline)
+                throw new TimeoutException("The owned loopback peers did not connect.");
+            await Task.Delay(10);
+        }
         Client.SendFirstPeer(serialized.Span);
         
         // Wait for response.
+        var receiveDeadline = DateTime.UtcNow.AddSeconds(5);
         while (messageHandler.Received.Equals(default))
+        {
+            if (DateTime.UtcNow >= receiveDeadline)
+                throw new TimeoutException("The owned loopback message was not received.");
             await Task.Delay(16);
+        }
 
         Assert.Equal(sample, messageHandler.Received);
         Assert.NotNull(messageHandler.State.Peer);
