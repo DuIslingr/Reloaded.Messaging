@@ -23,7 +23,8 @@ public interface ICompressor
     int Compress(Span<byte> uncompressedData, Span<byte> compressedData);
 
     /// <summary>
-    /// Decompresses the provided byte array.
+    /// Decompresses the provided byte array, filling the entire output span.
+    /// Implementations must throw if the input is incomplete or the output length differs.
     /// </summary>
     /// <param name="compressedBuf">The data to decompress.</param>
     /// <param name="uncompressedBuf">The buffer containing uncompressed data.</param>

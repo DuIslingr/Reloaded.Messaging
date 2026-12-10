@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using Reloaded.Messaging.Interfaces;
 using ZstdNet;
 
@@ -53,5 +54,10 @@ public struct ZStandardCompressor : ICompressor, IDisposable
     public int Compress(Span<byte> uncompressed, Span<byte> compressed) => Compressor.Wrap(uncompressed, compressed);
 
     /// <inheritdoc />
-    public void Decompress(Span<byte> compressedData, Span<byte> uncompressedData) => Decompressor.Unwrap(compressedData, uncompressedData);
+    public void Decompress(Span<byte> compressedData, Span<byte> uncompressedData)
+    {
+        var written = Decompressor.Unwrap(compressedData, uncompressedData);
+        if (written != uncompressedData.Length)
+            throw new InvalidDataException("The Zstandard payload does not match its declared size.");
+    }
 }

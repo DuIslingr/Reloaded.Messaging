@@ -24,6 +24,8 @@ public class NullCompressor : ICompressor
     /// <inheritdoc />
     public void Decompress(Span<byte> compressedBuf, Span<byte> uncompressedBuf)
     {
+        if (compressedBuf.Length != uncompressedBuf.Length)
+            throw new ArgumentException("The uncompressed payload length does not match its declared size.", nameof(compressedBuf));
         compressedBuf.CopyTo(uncompressedBuf);
     }
 }

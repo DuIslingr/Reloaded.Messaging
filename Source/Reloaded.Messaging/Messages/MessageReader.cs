@@ -1,5 +1,6 @@
 ﻿using Reloaded.Messaging.Interfaces;
 using System;
+using System.IO;
 using Reloaded.Messaging.Utilities;
 
 namespace Reloaded.Messaging.Messages;
@@ -14,6 +15,10 @@ public unsafe struct MessageReader<TStruct, TSerializer, TCompressor> where TStr
     where TSerializer : ISerializer<TStruct> 
     where TCompressor : ICompressor
 {
+    /// <summary>Default per-message decompression limit: 64 MiB.</summary>
+    public const int DefaultMaxDecompressedSize = 64 * 1024 * 1024;
+
+    private readonly int _maxDecompressedSize;
     private TCompressor? _compressor;
     private TSerializer _serializer;
 
@@ -21,8 +26,16 @@ public unsafe struct MessageReader<TStruct, TSerializer, TCompressor> where TStr
     /// Deserializes messages with specified type.
     /// </summary>
     /// <param name="sample">A sample structure to extract compressor and serializer from.</param>
-    public MessageReader(in TStruct sample)
+    public MessageReader(in TStruct sample) : this(in sample, DefaultMaxDecompressedSize) { }
+
+    /// <summary>Creates a reader with an explicit per-message decompression budget.</summary>
+    /// <param name="sample">Sample providing the serializer and compressor.</param>
+    /// <param name="maxDecompressedSize">Positive maximum output size in bytes.</param>
+    public MessageReader(in TStruct sample, int maxDecompressedSize)
     {
+        if (maxDecompressedSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxDecompressedSize));
+        _maxDecompressedSize = maxDecompressedSize;
         _compressor = sample.GetCompressor();
         _serializer = sample.GetSerializer();
     }
@@ -37,6 +50,10 @@ public unsafe struct MessageReader<TStruct, TSerializer, TCompressor> where TStr
         // Get decompressor.
         if (_compressor != null)
         {
+            // Validate the declared size before asking the pool for memory.
+            if (decompressedSize < 0 || decompressedSize > _maxDecompressedSize)
+                throw new InvalidDataException("The decompressed message exceeds the configured size budget.");
+
             // Decompress
             using var decompressedRental = new ArrayRental<byte>(decompressedSize);
             var decompressedSpan = decompressedRental.Span;

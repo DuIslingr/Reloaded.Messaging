@@ -30,4 +30,12 @@ This library is heavily optimized for achieving high throughput for messages `< 
 
 ## Documentation
 
-More information can be found in the [dedicated documentation site](https://reloaded-project.github.io/Reloaded.Messaging).  
+More information can be found in the [dedicated documentation site](https://reloaded-project.github.io/Reloaded.Messaging).
+
+## Receive-side validation
+
+Message headers are checked before reading their fields. A compressed message has a five-byte header containing a non-negative, little-endian decompressed size. The high bit is the compression flag; wire message types remain 0 through 127. The public byte-indexed dispatch table covers all 256 byte values.
+
+`MessageReader` and `ReferenceMessageHandler` retain their existing constructors and default to a **64 MiB per-message decompression limit**. Applications with a different trusted payload budget can use their new `maxDecompressedSize` constructor overload. Invalid declarations are rejected before renting an output buffer; the budget is not a global concurrency/memory quota. Uncompressed messages retain their existing behavior.
+
+Compressor implementations must fill the entire output span or throw. The built-in pass-through, Brotli and Zstandard implementations enforce output length; Brotli additionally rejects incomplete input and trailing bytes. Custom compressor/serializer implementations remain responsible for their own parsing and memory safety. The transport/application owns error handling for rejected messages.

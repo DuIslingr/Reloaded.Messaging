@@ -29,8 +29,15 @@ public class ReferenceMessageHandler<TExtraData, TStruct, TSerializer, TCompress
     /// <param name="sample">Sample structure</param>
     /// <param name="action">Action to perform for each received message.</param>
     public ReferenceMessageHandler(in TStruct sample, TMsgRefAction action)
+        : this(in sample, action, MessageReader<TStruct, TSerializer, TCompressor>.DefaultMaxDecompressedSize) { }
+
+    /// <summary>Creates a handler with an explicit per-message decompression budget.</summary>
+    /// <param name="sample">Sample providing the serializer and compressor.</param>
+    /// <param name="action">Action to perform for each received message.</param>
+    /// <param name="maxDecompressedSize">Positive maximum output size in bytes.</param>
+    public ReferenceMessageHandler(in TStruct sample, TMsgRefAction action, int maxDecompressedSize)
     {
-        _deserializer = new MessageReader<TStruct, TSerializer, TCompressor>(sample);
+        _deserializer = new MessageReader<TStruct, TSerializer, TCompressor>(sample, maxDecompressedSize);
         _messageType  = sample.GetMessageType();
         _refAction = action;
     }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers;
 using System.IO;
 using System.IO.Compression;
 using Reloaded.Messaging.Interfaces;
@@ -47,7 +48,9 @@ public struct BrotliCompressor : ICompressor
     public void Decompress(Span<byte> compressedBuf, Span<byte> uncompressedBuf)
     {
         using var decoder = new BrotliDecoder();
-        decoder.Decompress(compressedBuf, uncompressedBuf, out _, out _);
+        var status = decoder.Decompress(compressedBuf, uncompressedBuf, out var bytesRead, out var bytesWritten);
+        if (status != OperationStatus.Done || bytesRead != compressedBuf.Length || bytesWritten != uncompressedBuf.Length)
+            throw new InvalidDataException("The Brotli payload does not match its declared size or is incomplete.");
     }
 }
 #endif
