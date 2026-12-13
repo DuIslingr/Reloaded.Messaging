@@ -21,7 +21,7 @@ public static class FakerExtensions
         var elements = new T[num];
 
         for (int x = 0; x < num; x++)
-            elements[x] = values[GlobalRandom.Next(0, num)];
+            elements[x] = values[GlobalRandom.Next(0, values.Length)];
 
         return elements;
     }
