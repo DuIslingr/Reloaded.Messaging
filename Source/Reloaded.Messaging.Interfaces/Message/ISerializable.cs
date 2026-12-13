@@ -14,5 +14,9 @@ public interface ISerializable<TStruct, out TSerializer, out TCompressor> where 
     /// <summary>
     /// Returns the compressor for this specific type.
     /// </summary>
+    /// <remarks>
+    /// Called each time a message is packed, and the caller never disposes the result.
+    /// Return a cached instance if the compressor owns native resources.
+    /// </remarks>
     TCompressor? GetCompressor();
 }

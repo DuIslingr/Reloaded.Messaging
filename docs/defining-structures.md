@@ -34,6 +34,8 @@ The type of serializer (`TSerializer`) and type of compressor (`TCompressor`) ar
 
 Return `null` for compressor if no compression is requested.  
 
+`GetCompressor` is called for every packed message and the library never disposes what it returns. If the compressor holds native resources (e.g. `ZStandardCompressor`), return a cached instance instead of creating a new one per call, and keep one per thread if the compressor is not thread-safe.  
+
 ## Pack Messages
 
 To pack an instance (including serialization & compression), call the extension method `Serialize()` in `Reloaded.Messaging.Messages.MessageWriterExtensions`.  

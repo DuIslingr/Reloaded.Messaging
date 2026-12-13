@@ -9,7 +9,11 @@ public struct Vector3ZStandard : IMessage<Vector3ZStandard, UnmanagedReloadedMem
 {
     public sbyte GetMessageType() => (sbyte)MessageType.Vector3ZStandard;
     public UnmanagedReloadedMemorySerializer<Vector3ZStandard> GetSerializer() => new();
-    public ZStandardCompressor GetCompressor() => new();
+    public ZStandardCompressor GetCompressor() => _compressor ??= new ZStandardCompressor();
+
+    // One compressor per thread, reused: each instance owns native Zstandard contexts.
+    [ThreadStatic]
+    private static ZStandardCompressor? _compressor;
 
     public float X { get; set; }
     public float Y { get; set; }

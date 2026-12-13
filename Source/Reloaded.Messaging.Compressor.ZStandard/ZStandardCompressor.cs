@@ -8,6 +8,11 @@ namespace Reloaded.Messaging.Compressor.ZStandard;
 /// <summary>
 /// Creates a new compressor using ZStd.
 /// </summary>
+/// <remarks>
+/// Each instance owns native compression and decompression contexts, which are not thread-safe.
+/// Create one per thread and reuse it (e.g. return a cached instance from GetCompressor);
+/// message packing and reading never dispose it. Call <see cref="Dispose"/> when done.
+/// </remarks>
 public struct ZStandardCompressor : ICompressor, IDisposable
 {
     /// <summary>
