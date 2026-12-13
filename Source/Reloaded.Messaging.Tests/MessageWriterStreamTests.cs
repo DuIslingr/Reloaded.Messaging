@@ -3,6 +3,8 @@ using System.Buffers;
 using Reloaded.Messaging.Interfaces;
 using Reloaded.Messaging.Interfaces.Utilities;
 using Reloaded.Messaging.Messages;
+using Reloaded.Messaging.Serializer.ReloadedMemory;
+using Reloaded.Messaging.Tests.Messages;
 using Xunit;
 
 namespace Reloaded.Messaging.Tests;
@@ -29,6 +31,19 @@ public class MessageWriterStreamTests
         Assert.Equal(payload, result.Data);
     }
 
+    [Fact]
+    public void FailedSerializationDoesNotLeakIntoTheNextMessage()
+    {
+        var failing = new ThrowingMessage();
+        Assert.Throws<InvalidOperationException>(() =>
+            MessageWriter<ThrowingMessage, ThrowingSerializer, NullCompressor>.Serialize(ref failing));
+
+        var sample = new Vector3(1, 2, 3);
+        using var packed = MessageWriter<Vector3, UnmanagedReloadedMemorySerializer<Vector3>, NullCompressor>.Serialize(ref sample);
+        Assert.Equal(HeaderReader.StandardHeaderSize + 12, packed.Span.Length);
+        Assert.Equal((byte)MessageType.Vector3, packed.Span[0]);
+    }
+
     public struct BlobMessage : IMessage<BlobMessage, BlobSerializer, NullCompressor>
     {
         public const sbyte Type = 100;
@@ -42,5 +57,22 @@ public class MessageWriterStreamTests
     {
         public BlobMessage Deserialize(Span<byte> serialized) => new() { Data = serialized.ToArray() };
         public void Serialize(ref BlobMessage item, IBufferWriter<byte> writer) => writer.Write(item.Data);
+    }
+
+    public struct ThrowingMessage : IMessage<ThrowingMessage, ThrowingSerializer, NullCompressor>
+    {
+        public sbyte GetMessageType() => 101;
+        public ThrowingSerializer GetSerializer() => new();
+        public NullCompressor? GetCompressor() => null;
+    }
+
+    public struct ThrowingSerializer : ISerializer<ThrowingMessage>
+    {
+        public ThrowingMessage Deserialize(Span<byte> serialized) => default;
+        public void Serialize(ref ThrowingMessage item, IBufferWriter<byte> writer)
+        {
+            writer.Write(new byte[] { 1, 2, 3 });
+            throw new InvalidOperationException("Serializer failed part way through.");
+        }
     }
 }

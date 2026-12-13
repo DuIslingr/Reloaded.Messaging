@@ -32,10 +32,16 @@ public static unsafe class MessageWriter<TStruct, TSerializer, TCompressor> wher
         // Get the compressor.
         // If there is no compressor, we can write data type directly and then ser
         var compressor = data.GetCompressor();
+
+        // Start from an empty stream. If an earlier call on this thread threw part way through,
+        // its partial bytes were never handed out, so nothing disposed (reset) the stream.
+        var messageStream = Pool.MessageStreamPerThread();
+        messageStream.SetLength(0);
+
         if (compressor != null)
-            return SerializeToRecyclableMemoryStream(ref data, Pool.MessageStreamPerThread(), compressor);
+            return SerializeToRecyclableMemoryStream(ref data, messageStream, compressor);
         else
-            return SerializeToRecyclableMemoryStream(ref data, Pool.MessageStreamPerThread());
+            return SerializeToRecyclableMemoryStream(ref data, messageStream);
     }
 
     /// <summary>
