@@ -16,14 +16,16 @@ public struct MessagePackSerializer<TStruct> : ISerializer<TStruct>
     /// <summary>
     /// Options for the MessagePack serializer.
     /// </summary>
-    public MessagePackSerializerOptions SerializerOptions { get; private set; } = MessagePackSerializerOptions.Standard;
+    public MessagePackSerializerOptions SerializerOptions { get; private set; }
 
     /// <summary>
     /// Creates a new instance of the MessagePack serializer.
     /// </summary>
     public MessagePackSerializer()
     {
-        SerializerOptions = SerializerOptions.WithResolver(ContractlessStandardResolver.Instance);
+        // Shared options instance: GetSerializer() usually creates a serializer per message,
+        // and WithResolver would clone a new options object every time.
+        SerializerOptions = ContractlessStandardResolver.Options;
     }
 
     /// <summary>
@@ -34,8 +36,20 @@ public struct MessagePackSerializer<TStruct> : ISerializer<TStruct>
     /// </param>
     public MessagePackSerializer(IFormatterResolver? resolver = null)
     {
-        SerializerOptions = SerializerOptions.WithResolver(resolver ?? ContractlessStandardResolver.Instance);
+        SerializerOptions = resolver == null
+            ? ContractlessStandardResolver.Options
+            : MessagePackSerializerOptions.Standard.WithResolver(resolver);
     }
+
+    /// <summary>
+    /// Builds the MessagePack formatter for <typeparamref name="TStruct"/> (and the types it contains) now.
+    /// </summary>
+    /// <remarks>
+    /// With the default contractless resolver the formatter is generated at runtime on first use,
+    /// which can add tens of milliseconds to the first message of each type. Call this from a
+    /// background thread at startup to move that cost off the first message. Optional.
+    /// </remarks>
+    public void WarmUp() => SerializerOptions.Resolver.GetFormatterWithVerify<TStruct>();
 
     /// <inheritdoc />
 #if NET5_0_OR_GREATER
