@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using LiteNetLib;
 using LiteNetLib.Utils;
@@ -31,6 +33,13 @@ public class LiteNetLibHost<TDispatcher> : IDisposable, IHost<TDispatcher, LiteN
     public event EventBasedNetListener.OnConnectionRequest? ConnectionRequestEvent;
 
     /// <summary>
+    /// Raised when a received message cannot be read or its handler throws.
+    /// The exception is not rethrown into LiteNetLib's network thread.
+    /// If nothing is subscribed, the exception is written to <see cref="Trace"/>.
+    /// </summary>
+    public event Action<NetPeer, Exception>? ReceiveError;
+
+    /// <summary>
     /// Dispatcher for individual messages sent to the client.
     /// </summary>
     public ref TDispatcher Dispatcher => ref _dispatcher;
@@ -51,6 +60,9 @@ public class LiteNetLibHost<TDispatcher> : IDisposable, IHost<TDispatcher, LiteN
     public NetPeer? FirstPeer => Manager.FirstPeer;
 
     private TDispatcher _dispatcher;
+
+    [ThreadStatic]
+    private static List<NetPeer>? _sendToAllPeers;
 
     /// <summary>
     /// Provides a simple client or host based off of LiteNetLib.
@@ -106,10 +118,19 @@ public class LiteNetLibHost<TDispatcher> : IDisposable, IHost<TDispatcher, LiteN
     /// <inheritdoc />
     public void SendToAll(Span<byte> data)
     {
-        // TODO: This could be better optimised by sending a PR with Span overload in SendToAll
-        var peers = Manager.ConnectedPeerList;
-        for (int x = 0; x < peers.Count; x++)
-            peers[x].Send(data, DeliveryMethod.ReliableOrdered);
+        // ConnectedPeerList refills a single list shared by every caller, so a send on another
+        // thread could clear it mid-loop. Copy the peers into a list owned by this thread instead.
+        var peers = _sendToAllPeers ??= new List<NetPeer>();
+        Manager.GetPeersNonAlloc(peers, ConnectionState.Connected);
+        try
+        {
+            for (int x = 0; x < peers.Count; x++)
+                peers[x].Send(data, DeliveryMethod.ReliableOrdered);
+        }
+        finally
+        {
+            peers.Clear();
+        }
     }
 
     // On each message received. 
@@ -120,7 +141,21 @@ public class LiteNetLibHost<TDispatcher> : IDisposable, IHost<TDispatcher, LiteN
     {
         var data = AsSpanFast(reader.RawData, reader.Position, reader.AvailableBytes);
         var state = new LiteNetLibState(peer, reader, channel, deliveryMethod);
-        Dispatcher.Dispatch(data, ref state);
+
+        // Data comes from a remote peer, so reading it can fail; handlers can throw too.
+        // Keep those exceptions out of LiteNetLib's network thread.
+        try
+        {
+            Dispatcher.Dispatch(data, ref state);
+        }
+        catch (Exception exception)
+        {
+            var handler = ReceiveError;
+            if (handler != null)
+                handler(peer, exception);
+            else
+                Trace.TraceError($"Reloaded.Messaging: failed to handle a message from {peer}: {exception}");
+        }
     }
 
     /// <summary>
