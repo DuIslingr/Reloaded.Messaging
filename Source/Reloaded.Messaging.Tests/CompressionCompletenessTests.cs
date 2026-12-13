@@ -24,6 +24,15 @@ public class CompressionCompletenessTests
     }
 
     [Fact]
+    public void BrotliRejectsADestinationTooSmallForTheCompressedData()
+    {
+        var compressor = new BrotliCompressor();
+        var input = new byte[4096];
+        new Random(1234).NextBytes(input);
+        Assert.Throws<ArgumentException>(() => compressor.Compress(input, new byte[16]));
+    }
+
+    [Fact]
     public void ZstandardRejectsAnOverstatedOutputSize()
     {
         using var compressor = new ZStandardCompressor();
