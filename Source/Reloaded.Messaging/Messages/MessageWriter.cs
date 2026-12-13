@@ -69,6 +69,10 @@ public static unsafe class MessageWriter<TStruct, TSerializer, TCompressor> wher
         var compressedSpan = messageStream.GetSpan(maxCompressedSize);
         int numCompressed = compressor.Compress(serializedSpan, compressedSpan);
 
+        // Commit the compressed bytes. When the payload does not fit in the current pooled block,
+        // GetSpan hands out a temporary buffer that is only copied into the stream by Advance.
+        messageStream.Advance(numCompressed);
+
         // Write compressed size
         messageStream.Seek(compressedLengthPos, SeekOrigin.Begin);
         if (!BitConverter.IsLittleEndian) // evaluated at JIT time, it's an intrinsic.
