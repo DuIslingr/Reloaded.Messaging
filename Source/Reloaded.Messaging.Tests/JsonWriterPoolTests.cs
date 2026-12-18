@@ -17,15 +17,26 @@ public class JsonWriterPoolTests
         var item = new Payload { Text = "<a>" };
 
         var indented = Serialize(new SystemTextJsonSerializer<Payload>(new JsonSerializerOptions { WriteIndented = true }), item);
-        Assert.Contains("\n", indented);
+        Assert.Contains("\n", indented, StringComparison.Ordinal);
 
         var relaxed = Serialize(new SystemTextJsonSerializer<Payload>(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }), item);
         Assert.Contains("<a>", relaxed);
 
         // Back to defaults on the same thread: no indentation, HTML-sensitive characters escaped.
         var defaults = Serialize(new SystemTextJsonSerializer<Payload>(), item);
-        Assert.DoesNotContain("\n", defaults);
+        Assert.DoesNotContain("\n", defaults, StringComparison.Ordinal);
         Assert.DoesNotContain("<a>", defaults);
+    }
+
+    [Fact]
+    public void DefaultValuedSerializerUsesDefaultOptions()
+    {
+        // default(T) skips the constructor, so Options is null.
+        var json = Serialize(default(SystemTextJsonSerializer<Payload>), new Payload { Text = "<a>" });
+
+        Assert.Equal("<a>", JsonSerializer.Deserialize<Payload>(json)!.Text);
+        Assert.DoesNotContain("\n", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("<a>", json, StringComparison.Ordinal);
     }
 
     [Fact]

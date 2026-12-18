@@ -15,8 +15,9 @@ internal static class Pool
     /// <summary>
     /// Writer options matching <paramref name="options"/>.
     /// JsonSerializer takes indentation and escaping from the writer, not from the serializer options.
+    /// Null options (e.g. a default-constructed serializer) mean the default writer options.
     /// </summary>
-    internal static JsonWriterOptions GetWriterOptions(JsonSerializerOptions options) => new()
+    internal static JsonWriterOptions GetWriterOptions(JsonSerializerOptions? options) => options == null ? default : new()
     {
         Encoder = options.Encoder,
         Indented = options.WriteIndented
