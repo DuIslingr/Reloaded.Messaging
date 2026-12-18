@@ -36,6 +36,7 @@ public class LiteNetLibHost<TDispatcher> : IDisposable, IHost<TDispatcher, LiteN
     /// Raised when a received message cannot be read or its handler throws.
     /// The exception is not rethrown into LiteNetLib's network thread.
     /// If nothing is subscribed, the exception is written to <see cref="Trace"/>.
+    /// A subscriber that throws is written to <see cref="Trace"/> too; the remaining subscribers still run.
     /// </summary>
     public event Action<NetPeer, Exception>? ReceiveError;
 
@@ -150,11 +151,34 @@ public class LiteNetLibHost<TDispatcher> : IDisposable, IHost<TDispatcher, LiteN
         }
         catch (Exception exception)
         {
-            var handler = ReceiveError;
-            if (handler != null)
-                handler(peer, exception);
-            else
-                Trace.TraceError($"Reloaded.Messaging: failed to handle a message from {peer}: {exception}");
+            ReportReceiveError(peer, exception);
+        }
+    }
+
+    /// <summary>
+    /// Passes <paramref name="exception"/> to each <see cref="ReceiveError"/> subscriber.
+    /// A subscriber that throws is written to <see cref="Trace"/>; the others still get the exception
+    /// and nothing escapes into LiteNetLib's network thread.
+    /// </summary>
+    private void ReportReceiveError(NetPeer peer, Exception exception)
+    {
+        var handler = ReceiveError;
+        if (handler == null)
+        {
+            Trace.TraceError($"Reloaded.Messaging: failed to handle a message from {peer}: {exception}");
+            return;
+        }
+
+        foreach (var subscriber in handler.GetInvocationList())
+        {
+            try
+            {
+                ((Action<NetPeer, Exception>)subscriber)(peer, exception);
+            }
+            catch (Exception subscriberException)
+            {
+                Trace.TraceError($"Reloaded.Messaging: a ReceiveError subscriber threw while reporting a failed message from {peer}: {subscriberException}{Environment.NewLine}Original error: {exception}");
+            }
         }
     }
 

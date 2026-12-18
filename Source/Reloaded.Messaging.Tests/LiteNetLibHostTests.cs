@@ -78,6 +78,26 @@ public class TestingHosts : IDisposable
         Assert.Equal(sample, received);
     }
 
+    [Fact(Timeout = 20000)]
+    public async Task ThrowingReceiveErrorSubscriberDoesNotStopOtherSubscribersOrLaterMessages()
+    {
+        var messageHandler = new LiteNetLibMessageHandler();
+        default(Vector3).AddToDispatcher(messageHandler, ref Server.Dispatcher);
+        var error = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Server.ReceiveError += (peer, exception) => throw new InvalidOperationException("Subscriber failure.");
+        Server.ReceiveError += (peer, exception) => error.TrySetResult(exception);
+        await WaitForConnection();
+
+        Client.SendFirstPeer(new byte[] { HeaderReader.CompressionFlag });
+        var sample = new Vector3(6.0f, 7.0f, 8.0f);
+        using var serialized = sample.Serialize(ref sample);
+        Client.SendFirstPeer(serialized.Span);
+
+        Assert.IsType<ArgumentException>(await WithTimeout(error.Task, "The second subscriber did not get the error."));
+        var (received, _) = await WithTimeout(messageHandler.Result.Task, "The message after the malformed one was not received.");
+        Assert.Equal(sample, received);
+    }
+
     private async Task WaitForConnection()
     {
         var connectDeadline = DateTime.UtcNow.AddSeconds(5);
