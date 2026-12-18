@@ -37,9 +37,16 @@ public struct SourceGeneratedSystemTextJsonSerializer<TStruct> : ISerializer<TSt
 #endif
     public void Serialize(ref TStruct item, IBufferWriter<byte> writer)
     {
-        var write = Pool.JsonWriterPerThread();
-        write.Reset(writer);
-        JsonSerializer.Serialize(write, item, _typeInfo);
+        // JsonTypeInfo does not expose its options on net6.0, so default writer options are used.
+        var write = Pool.RentJsonWriter(writer, default);
+        try
+        {
+            JsonSerializer.Serialize(write, item, _typeInfo);
+        }
+        finally
+        {
+            Pool.ReturnJsonWriter(write);
+        }
     }
 }
 #endif

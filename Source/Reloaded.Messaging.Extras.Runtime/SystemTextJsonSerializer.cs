@@ -56,8 +56,14 @@ TStruct> : ISerializer<TStruct>
 #endif
     public void Serialize(ref TStruct item, IBufferWriter<byte> writer)
     {
-        var write = Pool.JsonWriterPerThread();
-        write.Reset(writer);
-        JsonSerializer.Serialize(write, item, Options);
+        var write = Pool.RentJsonWriter(writer, Pool.GetWriterOptions(Options));
+        try
+        {
+            JsonSerializer.Serialize(write, item, Options);
+        }
+        finally
+        {
+            Pool.ReturnJsonWriter(write);
+        }
     }
 }

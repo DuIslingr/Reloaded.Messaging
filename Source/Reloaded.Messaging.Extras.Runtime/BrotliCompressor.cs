@@ -39,8 +39,11 @@ public struct BrotliCompressor : ICompressor
     /// <inheritdoc />
     public int Compress(Span<byte> uncompressedData, Span<byte> compressedData)
     {
-        using var encoder = new BrotliEncoder(_quality, _window);
-        encoder.Compress(uncompressedData, compressedData, out _, out var bytesWritten, true);
+        // One-shot compression either produces the complete stream or fails; a partial result
+        // (destination too small) must not be reported as a successful byte count.
+        if (!BrotliEncoder.TryCompress(uncompressedData, compressedData, out var bytesWritten, _quality, _window))
+            throw new ArgumentException("The destination is too small to hold the compressed data.", nameof(compressedData));
+
         return bytesWritten;
     }
 

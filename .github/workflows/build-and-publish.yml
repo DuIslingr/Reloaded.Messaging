@@ -63,10 +63,11 @@ jobs:
       run: |
            dotnet test ./Source/Reloaded.Messaging.Tests/Reloaded.Messaging.Tests.csproj /p:CollectCoverage=true /p:CoverletOutputFormat=opencover /p:CoverletOutput="../../$env:CODE_COVERAGE_PATH" --% /p:Exclude=\"[xunit.*]*\"
            
+    # The test project is multi-targeted, so coverlet writes one report per framework (Coverage.<tfm>.xml).
     - name: Codecov
       uses: codecov/codecov-action@v5
       with:
-          files: ${{ env.CODE_COVERAGE_PATH }}
+          files: ./Coverage.net6.0.xml,./Coverage.net5.0.xml,./Coverage.netcoreapp3.1.xml
       
     - name: Create Changelog (on Tag)
       run: |
@@ -113,4 +114,5 @@ jobs:
         {
             Write-Host "Pushing $item"
             dotnet nuget push "$item" -k "$env:NUGET_KEY" -s "https://api.nuget.org/v3/index.json" --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }

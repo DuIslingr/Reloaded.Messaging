@@ -14,6 +14,7 @@ BenchmarkRunner.Run<DeserializationBenchmark>(new InProcessConfig(new Operations
 BenchmarkRunner.Run<MessagePackingRealScenarioBenchmark>(new InProcessConfig(new OperationsPerSecondColumn()));
 BenchmarkRunner.Run<MessageHandlerBenchmark>(new InProcessConfig(new OperationsPerSecondColumn()));
 BenchmarkRunner.Run<PackOverheadBenchmark>(new InProcessConfig(new OperationsPerSecondColumn()));
+BenchmarkRunner.Run<BrotliCompressorBenchmark>(new InProcessConfig());
 
 public class InProcessConfig : ManualConfig
 {
@@ -43,6 +44,9 @@ public class OperationsPerSecondColumn : IColumn
     public string GetValue(Summary summary, BenchmarkCase benchmarkCase)
     {
         var ourReport = summary.Reports.First(x => x.BenchmarkCase.Equals(benchmarkCase));
+        if (ourReport.ResultStatistics == null)
+            return "NA"; // The benchmark failed, so there is nothing to report.
+
         var mean = ourReport.ResultStatistics.Mean;
         var meanSeconds = mean / 1000_000_000F;
 

@@ -22,11 +22,13 @@
     <ProjectReference Include="..\Reloaded.Messaging\Reloaded.Messaging.csproj" />
 
     <!-- Analyze the whole library, even if attributed with "IsTrimmable" -->
+    <TrimmerRootAssembly Include="Reloaded.Messaging" />
     <TrimmerRootAssembly Include="Reloaded.Messaging.Interfaces" />
     <TrimmerRootAssembly Include="Reloaded.Messaging.Extras.Runtime" />
     <TrimmerRootAssembly Include="Reloaded.Messaging.Host.LiteNetLib" />
     <TrimmerRootAssembly Include="Reloaded.Messaging.Compressor.ZStandard" />
     <TrimmerRootAssembly Include="Reloaded.Messaging.Serializer.ReloadedMemory" />
+    <TrimmerRootAssembly Include="Reloaded.Messaging.Serializer.MessagePack" />
   </ItemGroup>
 
 </Project>

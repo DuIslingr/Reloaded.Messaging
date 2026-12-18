@@ -1,10 +1,9 @@
 ﻿using BenchmarkDotNet.Attributes;
-using FastSerialization;
-using Microsoft.IO;
 using Reloaded.Messaging.Benchmarks.Structures;
 using Reloaded.Messaging.Benchmarks.Utilities;
 using Reloaded.Messaging.Extras.Runtime;
 using Reloaded.Messaging.Interfaces.Utilities;
+using Reloaded.Messaging.Messages;
 
 namespace Reloaded.Messaging.Benchmarks;
 
@@ -22,22 +21,14 @@ public class MessageHandlerBenchmark
     [GlobalSetup]
     public void Setup()
     {
-        // Prepare the data by serializing first.
-        var streamManager = new RecyclableMemoryStreamManager();
-        using (var serializeStream = (RecyclableMemoryStream)streamManager.GetStream())
+        // Prepare the data by packing first, so each fixture starts with the message header
+        // that the dispatcher reads to find the handler.
+        var items = ModConfig.Create<ModConfigMessage>(NumItems);
+        _jsons = new byte[NumItems][];
+        for (int x = 0; x < items.Length; x++)
         {
-            var serializer = new SourceGeneratedSystemTextJsonSerializer<ModConfigMessage>(ModConfigMessageContext.Default.ModConfigMessage);
-            var items = ModConfig.Create<ModConfigMessage>(NumItems);
-            _jsons = new byte[NumItems][];
-
-            for (int x = 0; x < items.Length; x++)
-            {
-#pragma warning disable CS0618
-                serializeStream.SetLength(0);
-                serializer.Serialize(ref items.GetWithoutBoundsChecks(x), serializeStream);
-                _jsons[x] = serializeStream.ToArray();
-#pragma warning restore CS0618
-            }
+            using var packed = MessageWriter<ModConfigMessage, SourceGeneratedSystemTextJsonSerializer<ModConfigMessage>, NullCompressor>.Serialize(ref items.GetWithoutBoundsChecks(x));
+            _jsons[x] = packed.Span.ToArray();
         }
 
         _dispatcher = new MessageDispatcher<int>();
